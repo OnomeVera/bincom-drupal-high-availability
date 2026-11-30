@@ -17,3 +17,4 @@ vendor/
 *.tfvars
 monitoring/.env
 .env
+terraform/tfplan
