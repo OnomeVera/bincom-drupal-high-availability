@@ -28,7 +28,8 @@ variable "db_password" {
 }
 
 variable "ssh_public_key" {
-  type = string
+  description = "SSH public key content for the EC2 key pair"
+  type        = string
 }
 
 variable "admin_ip" {

@@ -178,7 +178,7 @@ resource "aws_security_group" "efs" {
 
 resource "aws_key_pair" "deployer" {
   key_name   = "bincom-drupal-key"
-  public_key = trimspace(file(pathexpand("~/.ssh/id_ed25519.pub")))
+  public_key = trimspace(var.ssh_public_key)
 }
 
 resource "aws_db_instance" "mysql" {
