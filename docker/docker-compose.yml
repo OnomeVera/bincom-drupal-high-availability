@@ -1,0 +1,48 @@
+services:
+
+  drupal:
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    container_name: bincom-drupal-app
+
+    ports:
+      - "8081:80"
+
+    environment:
+      DRUPAL_DB_HOST: database
+      DRUPAL_DB_NAME: drupaldb
+      DRUPAL_DB_USER: drupaluser
+      DRUPAL_DB_PASSWORD: ${DB_PASSWORD}
+
+    volumes:
+      - drupal_files:/var/www/html/sites/default/files
+
+    depends_on:
+      database:
+        condition: service_healthy
+
+  database:
+    image: mysql:8.0
+
+    container_name: bincom-drupal-db
+
+    environment:
+      MYSQL_DATABASE: drupaldb
+      MYSQL_USER: drupaluser
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+
+    volumes:
+      - mysql_data:/var/lib/mysql
+
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  mysql_data:
+  drupal_files:

@@ -1,0 +1,157 @@
+---
+- name: Configure Drupal application servers
+  hosts: role_drupal_app
+  become: true
+
+  vars:
+    drupal_path: /var/www/drupal
+    drupal_files: /var/www/drupal/web/sites/default/files
+    efs_id: "{{ lookup('env', 'EFS_ID') }}"
+    db_host: "{{ lookup('env', 'DB_HOST') }}"
+    db_name: drupaldb
+    db_user: drupaladmin
+    db_password: "{{ lookup('env', 'DB_PASSWORD') }}"
+    hash_salt: "{{ lookup('env', 'DRUPAL_HASH_SALT') }}"
+
+  tasks:
+
+    - name: Require secrets to be set
+      ansible.builtin.assert:
+        that:
+          - hash_salt | length > 0
+          - db_password | length > 0
+          - db_host | length > 0
+          - efs_id | length > 0
+        quiet: true
+      no_log: true
+
+    - name: Update Ubuntu packages
+      apt:
+        update_cache: true
+        upgrade: dist
+
+    - name: Install Apache, PHP and dependencies
+      apt:
+        name:
+          - apache2
+          - php
+          - php-cli
+          - php-common
+          - php-mysql
+          - php-gd
+          - php-curl
+          - php-xml
+          - php-mbstring
+          - php-zip
+          - php-intl
+          - php-opcache
+          - php-apcu
+          - libapache2-mod-php
+          - git
+          - unzip
+          - curl
+          - composer
+          - nfs-common
+        state: present
+
+    - name: Enable Apache rewrite
+      command: a2enmod rewrite
+      changed_when: false
+
+    - name: Enable Apache headers
+      command: a2enmod headers
+      changed_when: false
+
+    # - name: Install EFS utilities
+    #   apt:
+    #     name: amazon-efs-utils
+    #     state: present
+
+    - name: Create Drupal directory
+      file:
+        path: /var/www
+        state: directory
+
+    - name: Install Drupal using Composer
+      command:
+        cmd: composer create-project drupal/recommended-project:11 /var/www/drupal
+        creates: /var/www/drupal/composer.json
+      environment:
+        COMPOSER_ALLOW_SUPERUSER: "1"
+        COMPOSER_PROCESS_TIMEOUT: "900"
+
+    - name: Create EFS mount directory
+      file:
+        path: "{{ drupal_files }}"
+        state: directory
+        owner: www-data
+        group: www-data
+        mode: "0755"
+
+    - name: Mount shared EFS storage
+      mount:
+        path: "{{ drupal_files }}"
+        src: "{{ efs_id }}.efs.us-east-1.amazonaws.com:/"
+        fstype: nfs4
+        opts: "nfsvers=4.1,rsize=1048576,wsize=1048576,hard,timeo=600,retrans=2,noresvport,_netdev"
+        state: mounted
+
+    - name: Set Drupal file permissions
+      file:
+        path: "{{ drupal_files }}"
+        owner: www-data
+        group: www-data
+        mode: "0755"
+        recurse: true
+
+    - name: Create Drupal settings directory
+      file:
+        path: /var/www/drupal/web/sites/default
+        state: directory
+        owner: www-data
+        group: www-data
+        mode: "0755"
+
+    - name: Create Drupal settings file
+      template:
+        src: ../templates/settings.php.j2
+        dest: /var/www/drupal/web/sites/default/settings.php
+        owner: www-data
+        group: www-data
+        mode: "0440"
+
+    - name: Configure Apache
+      template:
+        src: ../templates/apache-drupal.conf.j2
+        dest: /etc/apache2/sites-available/drupal.conf
+
+    - name: Disable default Apache site
+      command: a2dissite 000-default
+      args:
+        removes: /etc/apache2/sites-enabled/000-default.conf
+
+    - name: Enable Drupal Apache site
+      command: a2ensite drupal
+      args:
+        creates: /etc/apache2/sites-enabled/drupal.conf
+
+    - name: Set Drupal ownership
+      file:
+        path: /var/www/drupal
+        owner: www-data
+        group: www-data
+        recurse: true
+        
+    - name: Create health check file
+      copy:
+        content: "ok\n"
+        dest: /var/www/drupal/web/health
+        owner: www-data
+        group: www-data
+        mode: "0644"
+
+    - name: Restart Apache
+      service:
+        name: apache2
+        state: restarted
+        enabled: true

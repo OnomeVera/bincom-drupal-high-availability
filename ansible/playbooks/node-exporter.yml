@@ -1,0 +1,22 @@
+- name: Install Node Exporter on app servers
+  hosts: role_drupal_app
+  become: true
+  tasks:
+    - name: Force apt to use IPv4
+      ansible.builtin.copy:
+        dest: /etc/apt/apt.conf.d/99force-ipv4
+        content: 'Acquire::ForceIPv4 "true";'
+        mode: '0644'
+
+    - name: Install prometheus-node-exporter
+      ansible.builtin.apt:
+        name: prometheus-node-exporter
+        state: present
+        update_cache: true
+        lock_timeout: 300
+
+    - name: Enable and start the service
+      ansible.builtin.systemd:
+        name: prometheus-node-exporter
+        enabled: true
+        state: started

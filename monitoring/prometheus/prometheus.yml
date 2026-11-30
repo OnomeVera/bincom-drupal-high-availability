@@ -1,0 +1,25 @@
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+
+  - job_name: prometheus
+
+    static_configs:
+      - targets:
+          - localhost:9090
+
+  - job_name: node-exporter
+
+    static_configs:
+      - targets:
+          - node-exporter:9100
+
+  - job_name: 'drupal-app-servers'
+    static_configs:
+      - targets: ['3.238.54.25:9100']
+        labels:
+          server: 'app-1'
+      - targets: ['98.93.145.152:9100']
+        labels:
+          server: 'app-2'

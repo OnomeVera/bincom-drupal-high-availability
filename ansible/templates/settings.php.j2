@@ -1,0 +1,22 @@
+<?php
+
+$databases['default']['default'] = [
+  'database' => '{{ db_name }}',
+  'username' => '{{ db_user }}',
+  'password' => '{{ db_password }}',
+  'host' => '{{ db_host }}',
+  'port' => '3306',
+  'driver' => 'mysql',
+  'prefix' => '',
+  'collation' => 'utf8mb4_general_ci',
+];
+
+$settings['hash_salt'] = '{{ hash_salt }}';
+
+$settings['trusted_host_patterns'] = [
+  '^.*$',
+];
+
+$settings['file_public_path'] = 'sites/default/files';
+
+$settings['config_sync_directory'] = '../config/sync';
